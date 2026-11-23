@@ -28,3 +28,30 @@ def isbn_pool():
     test module and hand every test in that module the same list.
     """
     return [f"97800000000{i:02d}" for i in range(20)]
+
+
+# ---------------------------------------------------------------- Lab 12 (API)
+from api.app import create_app  # noqa: E402
+
+
+@pytest.fixture
+def client():
+    """Flask test client backed by a brand-new app (and empty Library).
+
+    scope='function': the API keeps its catalog and loans in memory, so every
+    test gets a fresh app -- no state leaks between tests.
+    """
+    app = create_app()
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+@pytest.fixture
+def add_book(client):
+    """Helper factory: add_book(isbn, title=..., copies=...) -> response."""
+    def _add(isbn="9780132350884", title="Clean Code",
+             author="R. Martin", copies=1):
+        return client.post("/books", json={
+            "title": title, "isbn": isbn,
+            "author": author, "total_copies": copies})
+    return _add
