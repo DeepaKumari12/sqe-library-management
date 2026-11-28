@@ -13,7 +13,13 @@ POST /members/<id>/return    return a borrowed book             -> 200 / 400 / 4
 GET  /members/<id>/fines     fines owed by a member             -> 200 / 404
 
 Error responses always have the JSON shape ``{"error": "<message>"}``.
+
+Lab 13 note: ``create_app(borrow_delay=<seconds>)`` makes POST
+/members/<id>/borrow sleep before answering. It simulates network latency
+for the explicit-wait experiment and defaults to 0 (no delay).
 """
+import time
+
 from flask import Flask, jsonify, request
 
 from library.book import Book
@@ -41,7 +47,7 @@ def _book_json(book):
     }
 
 
-def create_app():
+def create_app(borrow_delay=0.0):
     app = Flask(__name__)
     library = Library()
     loans = {}   # member_id -> list of ISBNs currently on loan
@@ -110,6 +116,8 @@ def create_app():
 
     @app.post("/members/<member_id>/borrow")
     def borrow(member_id):
+        if borrow_delay:
+            time.sleep(borrow_delay)  # simulated network latency (Lab 13)
         isbn, err = read_isbn()
         if err:
             return err
