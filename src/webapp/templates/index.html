@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LibraryHub</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { margin-bottom: .25rem; }
+    fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; }
+    label { display: inline-block; margin: .25rem .75rem .25rem 0; }
+    input { padding: .3rem; }
+    button { padding: .35rem .9rem; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: .45rem .6rem; text-align: left; }
+    th { background: #f3f3f3; }
+    .msg { padding: .5rem .75rem; border-radius: 4px; margin: .5rem 0; }
+    .msg[hidden] { display: none; }
+    #error-msg { background: #fde8e8; color: #9b1c1c; border: 1px solid #f5b5b5; }
+    #success-msg { background: #e6f6ea; color: #17642b; border: 1px solid #aedcb9; }
+  </style>
+</head>
+<body>
+  <h1>LibraryHub</h1>
+  <p>Catalog front-end for the Lab 12 API.</p>
+
+  <div id="error-msg" class="msg" role="alert" hidden></div>
+  <div id="success-msg" class="msg" role="status" hidden></div>
+
+  <fieldset>
+    <legend>Add a book</legend>
+    <label>Title <input id="title-input" type="text" placeholder="Clean Code"></label>
+    <label>ISBN <input id="isbn-input" type="text" placeholder="13 digits"></label>
+    <label>Author <input id="author-input" type="text" placeholder="R. Martin"></label>
+    <label>Copies <input id="copies-input" type="number" min="1" placeholder="1" style="width:5rem"></label>
+    <button id="add-btn" type="button">Add Book</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Member</legend>
+    <label>Member ID <input id="member-input" type="text" value="501" style="width:7rem"></label>
+    <small>Borrow buttons below borrow on behalf of this member.</small>
+  </fieldset>
+
+  <table id="books-table">
+    <thead>
+      <tr><th>Title</th><th>ISBN</th><th>Author</th><th>Available</th><th></th></tr>
+    </thead>
+    <tbody id="books-body"></tbody>
+  </table>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let books = [];   // local copy of the catalog, kept in sync with the API
+
+  function showError(text) {
+    $('success-msg').hidden = true;
+    $('error-msg').textContent = text;
+    $('error-msg').hidden = false;
+  }
+  function showSuccess(text) {
+    $('error-msg').hidden = true;
+    $('success-msg').textContent = text;
+    $('success-msg').hidden = false;
+  }
+  function clearMessages() {
+    $('error-msg').hidden = true;
+    $('success-msg').hidden = true;
+  }
+
+  function cell(text, id) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (id) td.id = id;
+    return td;
+  }
+
+  function render() {
+    const body = $('books-body');
+    body.innerHTML = '';
+    for (const b of books) {
+      const tr = document.createElement('tr');
+      tr.id = 'row-' + b.isbn;
+      tr.appendChild(cell(b.title, 'title-' + b.isbn));
+      tr.appendChild(cell(b.isbn, 'isbn-' + b.isbn));
+      tr.appendChild(cell(b.author || '', 'author-' + b.isbn));
+      tr.appendChild(cell(b.available_copies, 'avail-' + b.isbn));
+      const action = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.id = 'borrow-' + b.isbn;
+      btn.type = 'button';
+      btn.textContent = 'Borrow';
+      btn.addEventListener('click', () => borrowBook(b.isbn));
+      action.appendChild(btn);
+      tr.appendChild(action);
+      body.appendChild(tr);
+    }
+  }
+
+  async function loadBooks() {
+    const resp = await fetch('/books');
+    books = await resp.json();
+    render();
+  }
+
+  async function addBook() {
+    clearMessages();
+    const title = $('title-input').value.trim();
+    const isbn = $('isbn-input').value.trim();
+    const author = $('author-input').value.trim();
+    const copies = $('copies-input').value.trim();
+
+    // Client-side validation: stop here, never call the API.
+    if (!title) {
+      showError('Title is required.');
+      return;
+    }
+
+    const payload = { title, isbn, total_copies: copies === '' ? 1 : Number(copies) };
+    if (author) payload.author = author;
+
+    const resp = await fetch('/books', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showError(data.error || 'Could not add the book.');
+      return;
+    }
+    books.push(data);
+    render();
+    for (const id of ['title-input', 'isbn-input', 'author-input', 'copies-input']) $(id).value = '';
+    showSuccess("Added '" + data.title + "'.");
+  }
+
+  async function borrowBook(isbn) {
+    clearMessages();
+    const memberId = $('member-input').value.trim();
+    if (!memberId) {
+      showError('Member ID is required.');
+      return;
+    }
+    const book = books.find((b) => b.isbn === isbn);
+    // Client-side guard: no copies left -> block without calling the API.
+    if (book && book.available_copies <= 0) {
+      showError("No copies available for '" + book.title + "'.");
+      return;
+    }
+
+    const resp = await fetch('/members/' + encodeURIComponent(memberId) + '/borrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isbn }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showError(data.error || 'Could not borrow the book.');
+      return;
+    }
+    book.available_copies = data.available_copies;
+    render();
+    showSuccess("Borrowed '" + book.title + "'.");
+  }
+
+  $('add-btn').addEventListener('click', addBook);
+  loadBooks();
+</script>
+</body>
+</html>

@@ -55,3 +55,93 @@ def add_book(client):
             "title": title, "isbn": isbn,
             "author": author, "total_copies": copies})
     return _add
+
+# ------------------------------------------------------------ Lab 13 (Selenium)
+# Selenium / werkzeug are imported lazily inside the fixtures so the API and
+# unit tests still run on a machine where selenium is not installed.
+import os  # noqa: E402
+import threading  # noqa: E402
+
+
+def _build_driver(browser, headless):
+    """Create a WebDriver. Selenium Manager downloads the driver binary."""
+    if browser == "chrome":
+        from selenium import webdriver
+        from selenium.webdriver.chrome.options import Options
+        from selenium.webdriver.chrome.service import Service
+
+        options = Options()
+        if headless:
+            options.add_argument("--headless=new")
+        options.add_argument("--window-size=1280,900")
+        if os.environ.get("CI"):  # CI runners (Lab 14) need these flags
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+        if os.environ.get("BROWSER_BINARY"):
+            options.binary_location = os.environ["BROWSER_BINARY"]
+        service = Service(os.environ["DRIVER_PATH"]) if os.environ.get("DRIVER_PATH") else Service()
+        return webdriver.Chrome(options=options, service=service)
+
+    from selenium import webdriver
+    from selenium.webdriver.firefox.options import Options
+    from selenium.webdriver.firefox.service import Service
+
+    options = Options()
+    if headless:
+        options.add_argument("-headless")
+    options.add_argument("--width=1280")
+    options.add_argument("--height=900")
+    if os.environ.get("BROWSER_BINARY"):
+        options.binary_location = os.environ["BROWSER_BINARY"]
+    service = Service(os.environ["DRIVER_PATH"]) if os.environ.get("DRIVER_PATH") else Service()
+    return webdriver.Firefox(options=options, service=service)
+
+
+@pytest.fixture
+def start_server():
+    """Factory: start_server(borrow_delay=0) -> base URL of a fresh live app.
+
+    Each call boots a brand-new app (empty catalog) on a free port in a
+    background thread; every server is shut down at teardown.
+    """
+    from werkzeug.serving import make_server
+    from webapp.app import create_web_app
+
+    servers = []
+
+    def _start(borrow_delay=0.0):
+        app = create_web_app(borrow_delay=borrow_delay)
+        server = make_server("127.0.0.1", 0, app, threaded=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    yield _start
+    for server in servers:
+        server.shutdown()
+
+
+@pytest.fixture
+def live_server(start_server):
+    """Base URL of a fresh live server with no artificial latency."""
+    return start_server()
+
+
+@pytest.fixture
+def driver(request):
+    """A real browser, headed by default; --headless hides the window."""
+    drv = _build_driver(request.config.getoption("--browser"),
+                        request.config.getoption("--headless"))
+    drv.implicitly_wait(0)  # explicit waits only -- never mix the two
+    yield drv
+    drv.quit()
+
+
+@pytest.fixture
+def catalog_page(driver, live_server):
+    """A CatalogPage already opened on a fresh server."""
+    from pages.catalog_page import CatalogPage
+
+    page = CatalogPage(driver)
+    page.open(live_server)
+    return page
