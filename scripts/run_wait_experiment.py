@@ -10,8 +10,21 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-runs = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 5
-extra = [a for a in sys.argv[1:] if not a.isdigit()]
+args = sys.argv[1:]
+runs = int(args[0]) if args and args[0].isdigit() else 5
+
+# Only these fixed options are forwarded to pytest. Raw command-line text is never
+# passed to the subprocess, so nobody can inject extra arguments (command argument
+# injection).
+extra = []
+if '--headless' in args:
+    extra.append('--headless')
+if '--browser' in args:
+    chosen = args[args.index('--browser') + 1:][:1]
+    if chosen == ['firefox']:
+        extra += ['--browser', 'firefox']
+    elif chosen == ['chrome']:
+        extra += ['--browser', 'chrome']
 
 results = {}   # test name -> list of "PASS"/"FAIL"
 for i in range(runs):
