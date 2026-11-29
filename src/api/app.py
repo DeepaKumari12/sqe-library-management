@@ -18,6 +18,7 @@ Lab 13 note: ``create_app(borrow_delay=<seconds>)`` makes POST
 /members/<id>/borrow sleep before answering. It simulates network latency
 for the explicit-wait experiment and defaults to 0 (no delay).
 """
+import os
 import time
 
 from flask import Flask, jsonify, request
@@ -173,4 +174,4 @@ def create_app(borrow_delay=0.0):
 
 
 if __name__ == "__main__":
-    create_app().run(debug=True)
+    create_app().run(debug=os.environ.get("FLASK_DEBUG") == "1")
