@@ -62,7 +62,7 @@ class Library:
             original OSError so callers never see the raw OSError).
         """
         try:
-            with open(path, "w", encoding="utf-8") as f:
+            with open(path, "w") as f:
                 for book in self.catalog.values():
                     line = "{},{},{}/{}\n".format(
                         book.title, book.item_id,
@@ -77,6 +77,4 @@ class Library:
 
 def validate_isbn(isbn):
     """Validate that isbn is exactly 13 numeric digits."""
-    return isinstance(isbn, str) and len(isbn) == 13 and isbn.isdigit()git add src/library/library.py
-git commit -m "refactor(library): extract magic numbers and use f-strings per python:S109"
-git push -u origin refactor/sonar-code-smells
+    return isinstance(isbn, str) and len(isbn) == 13 and isbn.isdigit()
