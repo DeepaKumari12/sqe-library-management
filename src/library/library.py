@@ -3,6 +3,12 @@ class LibraryIOError(Exception):
     pass
 
 
+# Fine tier cut-offs (days overdue) — named per python:S109
+FINE_TIER_LOW_MAX = 7
+FINE_TIER_MEDIUM_MAX = 14
+FINE_TIER_HIGH_MAX = 30
+
+
 def fine_tier(days_overdue):
     """Map days overdue to a fine tier label."""
     if not isinstance(days_overdue, int):
@@ -11,11 +17,11 @@ def fine_tier(days_overdue):
         raise ValueError("days_overdue cannot be negative.")
     if days_overdue == 0:
         return "None"
-    if 1 <= days_overdue <= 7:
+    if 1 <= days_overdue <= FINE_TIER_LOW_MAX:
         return "Low"
-    if 8 <= days_overdue <= 14:
+    if (FINE_TIER_LOW_MAX + 1) <= days_overdue <= FINE_TIER_MEDIUM_MAX:
         return "Medium"
-    if 15 <= days_overdue <= 30:
+    if (FINE_TIER_MEDIUM_MAX + 1) <= days_overdue <= FINE_TIER_HIGH_MAX:
         return "High"
     return "Severe"
 
@@ -34,8 +40,8 @@ class Library:
         current = self.member_loans.get(member_id, 0)
         if current >= self.MAX_BOOKS_PER_MEMBER:
             raise ValueError(
-                "Member '" + member_id + "' already has the maximum of "
-                + str(self.MAX_BOOKS_PER_MEMBER) + " books on loan."
+                f"Member '{member_id}' already has the maximum of "
+                f"{self.MAX_BOOKS_PER_MEMBER} books on loan."
             )
         self.member_loans[member_id] = current + 1
         return self.member_loans[member_id]
@@ -56,7 +62,7 @@ class Library:
             original OSError so callers never see the raw OSError).
         """
         try:
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 for book in self.catalog.values():
                     line = "{},{},{}/{}\n".format(
                         book.title, book.item_id,
@@ -65,10 +71,12 @@ class Library:
                     f.write(line)
         except OSError as e:
             raise LibraryIOError(
-                "Failed to export catalog to '" + path + "': " + str(e)
+                f"Failed to export catalog to '{path}': {e}"
             ) from e
 
 
 def validate_isbn(isbn):
     """Validate that isbn is exactly 13 numeric digits."""
-    return isinstance(isbn, str) and len(isbn) == 13 and isbn.isdigit()
+    return isinstance(isbn, str) and len(isbn) == 13 and isbn.isdigit()git add src/library/library.py
+git commit -m "refactor(library): extract magic numbers and use f-strings per python:S109"
+git push -u origin refactor/sonar-code-smells
