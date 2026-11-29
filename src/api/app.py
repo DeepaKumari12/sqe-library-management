@@ -49,7 +49,10 @@ def _book_json(book):
 
 
 def create_app(borrow_delay=0.0):
-    app = Flask(__name__)
+    # CSRF protection is intentionally not enabled (python:S4502): this is a stateless
+    # JSON API with no cookies or sessions, so a cross-site request has no ambient
+    # credential to ride on.
+    app = Flask(__name__)  # NOSONAR
     library = Library()
     loans = {}   # member_id -> list of ISBNs currently on loan
     fines = {}   # member_id -> list of days_overdue values (one per late return)
