@@ -39,4 +39,4 @@ def create_web_app(borrow_delay=None):
 
 
 if __name__ == "__main__":
-    create_web_app().run(debug=True, port=5000)
+    create_web_app().run(debug=os.environ.get("FLASK_DEBUG") == "1", port=5000)
